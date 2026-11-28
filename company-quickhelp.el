@@ -6,7 +6,7 @@
 ;; URL: https://www.github.com/expez/company-quickhelp
 ;; Keywords: company popup documentation quickhelp
 ;; Version: 2.2.0
-;; Package-Requires: ((emacs "24.3") (company "0.8.9") (pos-tip "0.4.6"))
+;; Package-Requires: ((emacs "24.3") (company "1.1.0") (pos-tip "0.4.6"))
 
 ;; This file is not part of GNU Emacs.
 
@@ -172,6 +172,31 @@ currently active `company' completion candidate."
   (when (company-quickhelp-pos-tip-available-p)
     (pos-tip-hide)))
 
+(defun company-quickhelp--popup-geometry ()
+  (let ((ovl company-pseudo-tooltip-overlay)
+        (frame company-childframe--frame))
+    (if ovl
+        (let ((width (* (frame-char-width)
+                        (overlay-get ovl 'company-width)))
+              (x (* (frame-char-width)
+                    (- (overlay-get ovl 'company-column) 1)))
+              (pos (save-excursion
+                     (goto-char (min (overlay-start ovl) (point)))
+                     (line-beginning-position)))
+              (dy (if (< (overlay-get ovl 'company-height) 0)
+                      0
+                    (frame-char-height))))
+          `(:x ,x :width ,width :pos ,pos :dy ,dy))
+      (if frame
+          (let ((width (frame-pixel-width frame))
+                (x (- (car (frame-position frame))
+                      (car (window-inside-pixel-edges (selected-window)))))
+                (pos (line-beginning-position))
+                (dy (if company-childframe--shown-above
+                        (- (frame-pixel-height frame))
+                      (frame-char-height))))
+            `(:x ,x :width ,width :pos ,pos :dy ,dy))))))
+
 (defun company-quickhelp--show ()
   (company-quickhelp--cancel-timer)
   (when (and (company-quickhelp-pos-tip-available-p)
@@ -180,43 +205,37 @@ currently active `company' completion candidate."
       (let* ((selected (nth company-selection company-candidates))
              (doc (let ((inhibit-message t))
                     (company-quickhelp--doc selected)))
-             (ovl company-pseudo-tooltip-overlay))
-        (when (and ovl doc)
-          (with-no-warnings
-            (let ((width 80)
-                  (timeout 300)
-                  (overlay-width (* (frame-char-width)
-                                    (overlay-get ovl 'company-width)))
-                  (overlay-position (* (frame-char-width)
-                                       (- (overlay-get ovl 'company-column) 1)))
-                  (x-gtk-use-system-tooltips nil)
-                  (fg-bg `(,company-quickhelp-color-foreground
-                           . ,company-quickhelp-color-background))
-                  (pos (save-excursion
-                         (goto-char (min (overlay-start ovl) (point)))
-                         (line-beginning-position)))
-                  (dy (if (< (overlay-get ovl 'company-height) 0)
-                          0
-                        (frame-char-height))))
-              (if company-quickhelp-use-propertized-text
-                  (let* ((frame (window-frame (selected-window)))
-                         (max-width (pos-tip-x-display-width frame))
-                         (max-height (pos-tip-x-display-height frame))
-                         (w-h (pos-tip-string-width-height doc)))
-                    (cond
-                     ((> (car w-h) width)
-                      (setq doc (pos-tip-fill-string doc width nil nil nil max-height)
-                            w-h (pos-tip-string-width-height doc)))
-                     ((or (> (car w-h) max-width)
-                          (> (cdr w-h) max-height))
-                      (setq doc (pos-tip-truncate-string doc max-width max-height)
-                            w-h (pos-tip-string-width-height doc))))
-                    (pos-tip-show-no-propertize doc fg-bg pos nil timeout
-                                                (pos-tip-tooltip-width (car w-h) (frame-char-width frame))
-                                                (pos-tip-tooltip-height (cdr w-h) (frame-char-height frame) frame)
-                                                nil (+ overlay-width overlay-position) dy))
-                (pos-tip-show doc fg-bg pos nil timeout width nil
-                              (+ overlay-width overlay-position) dy)))))))))
+             (geometry (and doc
+                            (company-quickhelp--popup-geometry))))
+        (when geometry
+          (let ((width 80)
+                (timeout 300)
+                (geom-width (plist-get geometry :width))
+                (geom-x (plist-get geometry :x))
+                (x-gtk-use-system-tooltips nil)
+                (fg-bg `(,company-quickhelp-color-foreground
+                         . ,company-quickhelp-color-background))
+                (geom-pos (plist-get geometry :pos))
+                (geom-dy (plist-get geometry :dy)))
+            (if company-quickhelp-use-propertized-text
+                (let* ((frame (window-frame (selected-window)))
+                       (max-width (pos-tip-x-display-width frame))
+                       (max-height (pos-tip-x-display-height frame))
+                       (w-h (pos-tip-string-width-height doc)))
+                  (cond
+                   ((> (car w-h) width)
+                    (setq doc (pos-tip-fill-string doc width nil nil nil max-height)
+                          w-h (pos-tip-string-width-height doc)))
+                   ((or (> (car w-h) max-width)
+                        (> (cdr w-h) max-height))
+                    (setq doc (pos-tip-truncate-string doc max-width max-height)
+                          w-h (pos-tip-string-width-height doc))))
+                  (pos-tip-show-no-propertize doc fg-bg geom-pos nil timeout
+                                              (pos-tip-tooltip-width (car w-h) (frame-char-width frame))
+                                              (pos-tip-tooltip-height (cdr w-h) (frame-char-height frame) frame)
+                                              nil (+ geom-width geom-x) geom-dy))
+              (pos-tip-show doc fg-bg geom-pos nil timeout width nil
+                            (+ geom-width geom-x) geom-dy))))))))
 
 (defun company-quickhelp--set-timer ()
   (when (or (null company-quickhelp--timer)
