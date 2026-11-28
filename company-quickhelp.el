@@ -1,4 +1,4 @@
-;;; company-quickhelp.el --- Popup documentation for completion candidates
+;;; company-quickhelp.el --- Popup documentation for completion candidates -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2016, Lars Andersen
 
@@ -122,7 +122,7 @@ be triggered manually using `company-quickhelp-manual-begin'."
     (list :doc (buffer-substring start (line-end-position))
           :truncated truncated)))
 
-(defun company-quickhelp--completing-read (prompt candidates &rest rest)
+(defun company-quickhelp--completing-read (_prompt candidates &rest _rest)
   "`cider', and probably other libraries, prompt the user to
 resolve ambiguous documentation requests.  Instead of failing we
 just grab the first candidate and press forward."
