@@ -58,8 +58,8 @@ For instance, you can change the help popup text background and foreground color
 You might also want to put this in your `init.el`:
 
 ```el
-(eval-after-load 'company
-  '(define-key company-active-map (kbd "C-c h") #'company-quickhelp-manual-begin))
+(with-eval-after-load 'company
+  (define-key company-active-map (kbd "C-c h") #'company-quickhelp-manual-begin))
 ```
 
 This gives you a key to manually trigger the help popup, but only when
